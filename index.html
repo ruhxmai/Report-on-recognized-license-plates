@@ -83,6 +83,29 @@
 
   .status { color: var(--muted); font-size: 13px; padding: 0 8px; }
 
+  .lang-switch {
+    display: inline-flex;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .lang-btn {
+    background: transparent;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .lang-btn:hover { color: var(--text); }
+  .lang-btn.active { background: var(--accent); color: white; }
+
   main { padding: 24px 32px 80px; max-width: 1400px; margin: 0 auto; }
 
   .empty {
@@ -282,35 +305,39 @@
 <body>
 <header>
   <div>
-    <h1>Отчёт по <span class="accent">распознанным номерам</span></h1>
-    <div class="sub">Загрузите файл — выберите камеры, период и получите наглядный отчёт</div>
+    <h1><span data-i18n="title.prefix">Отчёт по</span> <span class="accent" data-i18n="title.accent">распознанным номерам</span></h1>
+    <div class="sub" data-i18n="title.sub">Загрузите файл — выберите камеры, период и получите наглядный отчёт</div>
   </div>
   <div class="actions">
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button class="lang-btn active" data-lang="ru">РУС</button>
+      <button class="lang-btn" data-lang="kz">ҚАЗ</button>
+    </div>
     <label class="btn">
-      Загрузить файл
+      <span data-i18n="btn.load">Загрузить файл</span>
       <input type="file" id="fileInput" accept=".xlsx,.csv" multiple />
     </label>
-    <button class="btn ghost" id="pdfBtn" disabled>Скачать PDF</button>
-    <span class="status" id="status">Файл не загружен</span>
+    <button class="btn ghost" id="pdfBtn" disabled data-i18n="btn.pdf">Скачать PDF</button>
+    <span class="status" id="status" data-i18n="status.empty">Файл не загружен</span>
   </div>
 </header>
 
 <main>
   <div id="empty" class="empty">
     <div class="icon">📊</div>
-    <h2>Загрузите файл, чтобы начать</h2>
-    <p>Поддерживаются форматы <b>.xlsx</b> и <b>.csv</b></p>
-    <p>Например: «Исходник за все время.csv» или «Новая таблица.xlsx»</p>
+    <h2 data-i18n="empty.title">Загрузите файл, чтобы начать</h2>
+    <p data-i18n-html="empty.formats">Поддерживаются форматы <b>.xlsx</b> и <b>.csv</b></p>
+    <p data-i18n="empty.example">Например: «Исходник за все время.csv» или «Новая таблица.xlsx»</p>
   </div>
 
   <div id="dashboard" style="display:none;">
     <div class="filter-bar">
       <div class="filter-group" style="flex:1; min-width:280px;">
-        <span class="label">Выберите камеры</span>
+        <span class="label" data-i18n="filter.cameras">Выберите камеры</span>
         <div class="gate-chips" id="gateChips"></div>
       </div>
       <div class="filter-group">
-        <span class="label">Период с — по</span>
+        <span class="label" data-i18n="filter.period">Период с — по</span>
         <div class="date-row">
           <input type="date" class="date-input" id="dateFrom" />
           <span class="date-separator">—</span>
@@ -319,7 +346,7 @@
       </div>
       <div class="filter-group">
         <span class="label">&nbsp;</span>
-        <button class="btn ghost" id="resetBtn">Сбросить фильтры</button>
+        <button class="btn ghost" id="resetBtn" data-i18n="filter.reset">Сбросить фильтры</button>
       </div>
     </div>
 
@@ -327,37 +354,37 @@
       <div class="stats" id="stats"></div>
 
       <div class="card">
-        <h2>Распознавания по дням <span class="badge" id="badgePeriod"></span></h2>
-        <div class="hint">Столбики с накоплением — каждая камера своим цветом</div>
+        <h2><span data-i18n="card.daily.title">Распознавания по дням</span> <span class="badge" id="badgePeriod"></span></h2>
+        <div class="hint" data-i18n="card.daily.hint">Столбики с накоплением — каждая камера своим цветом</div>
         <div class="chart-wrap tall"><canvas id="chartDaily"></canvas></div>
       </div>
 
       <div class="grid">
         <div class="card">
-          <h2>Динамика по дням</h2>
-          <div class="hint">Линии по камерам и общая сумма (пунктир)</div>
+          <h2 data-i18n="card.line.title">Динамика по дням</h2>
+          <div class="hint" data-i18n="card.line.hint">Линии по камерам и общая сумма (пунктир)</div>
           <div class="chart-wrap"><canvas id="chartLine"></canvas></div>
         </div>
         <div class="card">
-          <h2>Доля камер</h2>
-          <div class="hint">Какой процент даёт каждая камера</div>
+          <h2 data-i18n="card.pie.title">Доля камер</h2>
+          <div class="hint" data-i18n="card.pie.hint">Какой процент даёт каждая камера</div>
           <div class="chart-wrap"><canvas id="chartPie"></canvas></div>
         </div>
       </div>
 
       <div class="card">
-        <h2>Всего по камерам</h2>
+        <h2 data-i18n="card.totals.title">Всего по камерам</h2>
         <div class="chart-wrap small"><canvas id="chartTotals"></canvas></div>
       </div>
 
       <div class="card" id="hourlyCard" style="display:none;">
-        <h2 id="hourlyTitle">Почасовая активность</h2>
-        <div class="hint" id="hourlyHint">Показывается при выборе 1–3 дней</div>
+        <h2 id="hourlyTitle" data-i18n="card.hourly.title">Почасовая активность</h2>
+        <div class="hint" id="hourlyHint" data-i18n="card.hourly.hint">Показывается при выборе 1–3 дней</div>
         <div class="chart-wrap huge"><canvas id="chartHourly"></canvas></div>
       </div>
 
       <div class="card">
-        <h2>Сводная таблица</h2>
+        <h2 data-i18n="card.table.title">Сводная таблица</h2>
         <div style="overflow-x:auto;"><table class="preview" id="summaryTable"></table></div>
       </div>
     </div>
@@ -366,16 +393,139 @@
 
 <div class="pdf-loading" id="pdfLoading">
   <div class="spinner"></div>
-  <div style="font-size: 14px; color: var(--muted);">Формирую PDF…</div>
+  <div style="font-size: 14px; color: var(--muted);" data-i18n="pdf.making">Формирую PDF…</div>
 </div>
 
 <script>
 // ============================================================================
 // КОНСТАНТЫ
 // ============================================================================
-const MONTHS_RU = ['Января','Февраля','Марта','Апреля','Мая','Июня','Июля','Августа','Сентября','Октября','Ноября','Декабря'];
-const WEEKDAYS_RU = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
-const WEEKDAYS_SHORT_RU = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+const MONTHS = {
+  ru: ['Января','Февраля','Марта','Апреля','Мая','Июня','Июля','Августа','Сентября','Октября','Ноября','Декабря'],
+  kz: ['Қаңтар','Ақпан','Наурыз','Сәуір','Мамыр','Маусым','Шілде','Тамыз','Қыркүйек','Қазан','Қараша','Желтоқсан']
+};
+const WEEKDAYS = {
+  ru: ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'],
+  kz: ['Жексенбі','Дүйсенбі','Сейсенбі','Сәрсенбі','Бейсенбі','Жұма','Сенбі']
+};
+const WEEKDAYS_SHORT = {
+  ru: ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'],
+  kz: ['Жс','Дс','Сс','Ср','Бс','Жм','Сн']
+};
+
+const I18N = {
+  ru: {
+    'pageTitle': 'Отчёт по распознанным номерам',
+    'title.prefix': 'Отчёт по',
+    'title.accent': 'распознанным номерам',
+    'title.sub': 'Загрузите файл — выберите камеры, период и получите наглядный отчёт',
+    'btn.load': 'Загрузить файл',
+    'btn.pdf': 'Скачать PDF',
+    'status.empty': 'Файл не загружен',
+    'status.reading': 'Чтение файлов…',
+    'empty.title': 'Загрузите файл, чтобы начать',
+    'empty.formats': 'Поддерживаются форматы <b>.xlsx</b> и <b>.csv</b>',
+    'empty.example': 'Например: «Исходник за все время.csv» или «Новая таблица.xlsx»',
+    'filter.cameras': 'Выберите камеры',
+    'filter.period': 'Период с — по',
+    'filter.reset': 'Сбросить фильтры',
+    'chip.all': 'Все камеры',
+    'card.daily.title': 'Распознавания по дням',
+    'card.daily.hint': 'Столбики с накоплением — каждая камера своим цветом',
+    'card.line.title': 'Динамика по дням',
+    'card.line.hint': 'Линии по камерам и общая сумма (пунктир)',
+    'card.pie.title': 'Доля камер',
+    'card.pie.hint': 'Какой процент даёт каждая камера',
+    'card.totals.title': 'Всего по камерам',
+    'card.hourly.title': 'Почасовая активность',
+    'card.hourly.hint': 'Показывается при выборе 1–3 дней',
+    'card.hourly.titleOne': 'Почасовая активность — {date}',
+    'card.hourly.hintOne': 'Распределение распознаваний по часам суток',
+    'card.hourly.titleMany': 'Почасовая активность по дням',
+    'card.hourly.hintMany': 'Сравнение часов для выбранных {n} дней (каждый день — своя группа столбиков)',
+    'card.table.title': 'Сводная таблица',
+    'pdf.making': 'Формирую PDF…',
+    'pdf.error': 'Ошибка при создании PDF: ',
+    'pdf.report': 'Otchyot po raspoznannym nomeram',
+    'pdf.period': 'Period: ',
+    'pdf.filename': 'Отчет_номера_',
+    'stat.total': 'Всего распознано',
+    'stat.totalSub': 'за выбранный период',
+    'stat.days': 'Дней в отчёте',
+    'stat.avg': 'В среднем за день',
+    'stat.peak': 'Самый загруженный день',
+    'stat.pct': '% от общего',
+    'badge.empty': 'нет данных',
+    'badge.days': 'дн.',
+    'table.date': 'Дата',
+    'table.total': 'Итого',
+    'chart.total': 'Всего',
+    'cam.vorota4': 'Ворота 4',
+    'cam.vorota5': 'Ворота 5',
+    'cam.vorota6': 'Ворота 6',
+    'cam.5vorota': 'Ворота 5',
+    'cam.SalemVorota': 'Ворота Salem'
+  },
+  kz: {
+    'pageTitle': 'Танылған нөмірлер есебі',
+    'title.prefix': 'Танылған',
+    'title.accent': 'нөмірлер есебі',
+    'title.sub': 'Файлды жүктеңіз — камераларды, кезеңді таңдап, есепті көріңіз',
+    'btn.load': 'Файлды жүктеу',
+    'btn.pdf': 'PDF жүктеп алу',
+    'status.empty': 'Файл жүктелмеген',
+    'status.reading': 'Файлдар оқылуда…',
+    'empty.title': 'Бастау үшін файлды жүктеңіз',
+    'empty.formats': '<b>.xlsx</b> және <b>.csv</b> форматтары қолданылады',
+    'empty.example': 'Мысалы: «Исходник за все время.csv» немесе «Новая таблица.xlsx»',
+    'filter.cameras': 'Камераларды таңдаңыз',
+    'filter.period': 'Кезең (қайдан — қайда)',
+    'filter.reset': 'Сүзгілерді тастау',
+    'chip.all': 'Барлық камералар',
+    'card.daily.title': 'Күн бойынша танулар',
+    'card.daily.hint': 'Жинақталған бағандар — әр камера өз түсімен',
+    'card.line.title': 'Күн бойынша динамика',
+    'card.line.hint': 'Камералар бойынша сызықтар және жалпы сома (үзік)',
+    'card.pie.title': 'Камералар үлесі',
+    'card.pie.hint': 'Әр камераның пайызы',
+    'card.totals.title': 'Камералар бойынша барлығы',
+    'card.hourly.title': 'Сағаттық белсенділік',
+    'card.hourly.hint': '1–3 күн таңдалғанда көрсетіледі',
+    'card.hourly.titleOne': 'Сағаттық белсенділік — {date}',
+    'card.hourly.hintOne': 'Тану нәтижелерінің тәулік сағаттары бойынша таралуы',
+    'card.hourly.titleMany': 'Күндер бойынша сағаттық белсенділік',
+    'card.hourly.hintMany': 'Таңдалған {n} күн үшін сағаттарды салыстыру (әр күн — жеке бағандар тобы)',
+    'card.table.title': 'Жиынтық кесте',
+    'pdf.making': 'PDF құрылуда…',
+    'pdf.error': 'PDF жасау қатесі: ',
+    'pdf.report': 'Tanylgan nomirler esebi',
+    'pdf.period': 'Kezen: ',
+    'pdf.filename': 'Esep_nomirler_',
+    'stat.total': 'Барлығы танылды',
+    'stat.totalSub': 'таңдалған кезеңде',
+    'stat.days': 'Есептегі күндер',
+    'stat.avg': 'Күніне орташа',
+    'stat.peak': 'Ең жүктемелі күн',
+    'stat.pct': '% жалпыдан',
+    'badge.empty': 'дерек жоқ',
+    'badge.days': 'күн',
+    'table.date': 'Күн',
+    'table.total': 'Барлығы',
+    'chart.total': 'Барлығы',
+    'cam.vorota4': '4-қақпа',
+    'cam.vorota5': '5-қақпа',
+    'cam.vorota6': '6-қақпа',
+    'cam.5vorota': '5-қақпа',
+    'cam.SalemVorota': 'Salem қақпасы'
+  }
+};
+
+let LANG = localStorage.getItem('lang') || 'ru';
+function t(key, vars) {
+  let s = (I18N[LANG] && I18N[LANG][key]) || I18N.ru[key] || key;
+  if (vars) Object.keys(vars).forEach(k => { s = s.replace('{' + k + '}', vars[k]); });
+  return s;
+}
 
 const CAMERA_COLORS = {
   'vorota4':     '#f39200',
@@ -384,21 +534,18 @@ const CAMERA_COLORS = {
   '5vorota':     '#16a34a',
   'SalemVorota': '#a855f7'
 };
-const CAMERA_NICE = {
-  'vorota4':     'Ворота 4',
-  'vorota5':     'Ворота 5',
-  'vorota6':     'Ворота 6',
-  '5vorota':     'Ворота 5',
-  'SalemVorota': 'Ворота Salem'
-};
 function colorFor(cam) {
   if (CAMERA_COLORS[cam]) return CAMERA_COLORS[cam];
-  // fallback hash colour
   let h = 0; for (let i = 0; i < cam.length; i++) h = (h * 31 + cam.charCodeAt(i)) >>> 0;
   const hue = h % 360;
   return `hsl(${hue}, 70%, 50%)`;
 }
-function nameFor(cam) { return CAMERA_NICE[cam] || cam; }
+function nameFor(cam) {
+  const key = 'cam.' + cam;
+  if (I18N[LANG] && I18N[LANG][key]) return I18N[LANG][key];
+  if (I18N.ru[key]) return I18N.ru[key];
+  return cam;
+}
 
 // ============================================================================
 // СОСТОЯНИЕ
@@ -412,6 +559,42 @@ document.getElementById('resetBtn').addEventListener('click', resetFilter);
 document.getElementById('dateFrom').addEventListener('change', onDateChange);
 document.getElementById('dateTo').addEventListener('change', onDateChange);
 document.getElementById('pdfBtn').addEventListener('click', exportPDF);
+document.querySelectorAll('.lang-btn').forEach(btn => {
+  btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+});
+
+function setLanguage(lang) {
+  if (!I18N[lang]) return;
+  LANG = lang;
+  localStorage.setItem('lang', lang);
+  document.documentElement.lang = lang === 'kz' ? 'kk' : 'ru';
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.lang === lang);
+  });
+  applyStaticI18n();
+  if (currentData) {
+    // Re-init chips so the "All cameras" label and tooltips update
+    initFilters(currentData);
+    render();
+  }
+}
+
+function applyStaticI18n() {
+  document.title = t('pageTitle');
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.getAttribute('data-i18n'));
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => {
+    el.innerHTML = t(el.getAttribute('data-i18n-html'));
+  });
+}
+
+// Initial setup
+document.documentElement.lang = LANG === 'kz' ? 'kk' : 'ru';
+document.querySelectorAll('.lang-btn').forEach(b => {
+  b.classList.toggle('active', b.dataset.lang === LANG);
+});
+applyStaticI18n();
 
 // ============================================================================
 // ЗАГРУЗКА ФАЙЛОВ
@@ -419,7 +602,7 @@ document.getElementById('pdfBtn').addEventListener('click', exportPDF);
 async function handleFiles(e) {
   const files = Array.from(e.target.files || []);
   if (!files.length) return;
-  document.getElementById('status').textContent = 'Чтение файлов…';
+  document.getElementById('status').textContent = t('status.reading');
 
   const aggregate = {
     byDate: {},              // 'YYYY-MM-DD' -> { cam: count }
@@ -561,7 +744,7 @@ function initFilters(agg) {
 
   const chipsEl = document.getElementById('gateChips');
   chipsEl.innerHTML = '';
-  const allChip = makeChip('Все камеры', true, () => {
+  const allChip = makeChip(t('chip.all'), true, () => {
     if (filter.cameras.size === camList.length) {
       // clear all -> snap back to all to avoid empty state
       return;
@@ -660,26 +843,23 @@ function applyFilter(agg) {
 // ФОРМАТЫ
 // ============================================================================
 function formatDateRu(dateKey) {
-  // 'YYYY-MM-DD' -> '15 Мая 2026, Пятница'
   const m = dateKey.match(/(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return dateKey;
   const day = parseInt(m[3], 10);
-  const month = MONTHS_RU[parseInt(m[2], 10) - 1];
-  const wd = WEEKDAYS_RU[new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00`).getDay()];
+  const month = MONTHS[LANG][parseInt(m[2], 10) - 1];
+  const wd = WEEKDAYS[LANG][new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00`).getDay()];
   return `${day} ${month} ${m[1]}, ${wd}`;
 }
 function formatDateMid(dateKey) {
-  // 'YYYY-MM-DD' -> '15 Мая 2026'
   const m = dateKey.match(/(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return dateKey;
-  return `${parseInt(m[3],10)} ${MONTHS_RU[parseInt(m[2],10) - 1]} ${m[1]}`;
+  return `${parseInt(m[3],10)} ${MONTHS[LANG][parseInt(m[2],10) - 1]} ${m[1]}`;
 }
 function formatDateShort(dateKey) {
-  // 'YYYY-MM-DD' -> '15 Мая (Пт)'
   const m = dateKey.match(/(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return dateKey;
-  const wd = WEEKDAYS_SHORT_RU[new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00`).getDay()];
-  return `${parseInt(m[3],10)} ${MONTHS_RU[parseInt(m[2],10) - 1]} (${wd})`;
+  const wd = WEEKDAYS_SHORT[LANG][new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00`).getDay()];
+  return `${parseInt(m[3],10)} ${MONTHS[LANG][parseInt(m[2],10) - 1]} (${wd})`;
 }
 function fmtNum(n) { return n.toLocaleString('ru-RU'); }
 
@@ -707,9 +887,9 @@ function render() {
 
   // Period badge
   document.getElementById('badgePeriod').textContent =
-    dates.length === 0 ? 'нет данных'
+    dates.length === 0 ? t('badge.empty')
     : dates.length === 1 ? formatDateRu(dates[0])
-    : `${formatDateMid(dates[0])} — ${formatDateMid(dates[dates.length-1])} · ${dates.length} дн.`;
+    : `${formatDateMid(dates[0])} — ${formatDateMid(dates[dates.length-1])} · ${dates.length} ${t('badge.days')}`;
 
   // Stats
   renderStats({ grandTotal, days: dates.length, avgDay, peakDay, peakVal, totalsByCam, camList });
@@ -750,7 +930,7 @@ function render() {
           borderWidth: 2
         })),
         {
-          label: 'Всего',
+          label: t('chart.total'),
           data: dayTotals,
           borderColor: '#1f2430',
           borderDash: [6, 4],
@@ -800,7 +980,7 @@ function render() {
     data: {
       labels: camList.map(nameFor),
       datasets: [{
-        label: 'Всего',
+        label: t('chart.total'),
         data: camList.map(c => totalsByCam[c]),
         backgroundColor: camList.map(colorFor),
         borderRadius: 6
@@ -820,16 +1000,16 @@ function renderStats(s) {
   const el = document.getElementById('stats');
   let html = '';
   html += `<div class="stat accent">
-    <div class="label">Всего распознано</div>
+    <div class="label">${t('stat.total')}</div>
     <div class="value">${fmtNum(s.grandTotal)}</div>
-    <div class="delta">за выбранный период</div>
+    <div class="delta">${t('stat.totalSub')}</div>
   </div>`;
-  html += statBox('Дней в отчёте', s.days);
-  html += statBox('В среднем за день', fmtNum(s.avgDay));
-  if (s.peakDay) html += statBox('Самый загруженный день', fmtNum(s.peakVal), formatDateRu(s.peakDay));
+  html += statBox(t('stat.days'), s.days);
+  html += statBox(t('stat.avg'), fmtNum(s.avgDay));
+  if (s.peakDay) html += statBox(t('stat.peak'), fmtNum(s.peakVal), formatDateRu(s.peakDay));
   s.camList.forEach(c => {
     const pct = s.grandTotal ? ((s.totalsByCam[c] / s.grandTotal) * 100).toFixed(1) : 0;
-    html += statBox(nameFor(c), fmtNum(s.totalsByCam[c]), pct + '% от общего');
+    html += statBox(nameFor(c), fmtNum(s.totalsByCam[c]), pct + t('stat.pct'));
   });
   el.innerHTML = html;
 }
@@ -856,11 +1036,11 @@ function renderHourly(data, dates, camList) {
   card.style.display = '';
 
   if (dates.length === 1) {
-    title.textContent = `Почасовая активность — ${formatDateRu(dates[0])}`;
-    hint.textContent = 'Распределение распознаваний по часам суток';
+    title.textContent = t('card.hourly.titleOne', { date: formatDateRu(dates[0]) });
+    hint.textContent  = t('card.hourly.hintOne');
   } else {
-    title.textContent = `Почасовая активность по дням`;
-    hint.textContent = `Сравнение часов для выбранных ${dates.length} дней (каждый день — своя группа столбиков)`;
+    title.textContent = t('card.hourly.titleMany');
+    hint.textContent  = t('card.hourly.hintMany', { n: dates.length });
   }
 
   // Build labels:
@@ -1002,9 +1182,9 @@ function renderHourly(data, dates, camList) {
 
 function renderTable(dates, camList, data) {
   const t = document.getElementById('summaryTable');
-  let html = '<thead><tr><th>Дата</th>';
+  let html = `<thead><tr><th>${t('table.date')}</th>`;
   camList.forEach(c => html += `<th>${nameFor(c)}</th>`);
-  html += '<th>Итого</th></tr></thead><tbody>';
+  html += `<th>${t('table.total')}</th></tr></thead><tbody>`;
   let totals = camList.map(_ => 0);
   let grand = 0;
   dates.forEach(d => {
@@ -1018,7 +1198,7 @@ function renderTable(dates, camList, data) {
     grand += row;
     html += `<td><b>${fmtNum(row)}</b></td></tr>`;
   });
-  html += `<tr class="total-row"><td>Итого</td>`;
+  html += `<tr class="total-row"><td>${t('table.total')}</td>`;
   totals.forEach(v => html += `<td>${fmtNum(v)}</td>`);
   html += `<td>${fmtNum(grand)}</td></tr></tbody>`;
   t.innerHTML = html;
@@ -1073,12 +1253,12 @@ async function exportPDF() {
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(18);
     pdf.setTextColor('#1f2430');
-    pdf.text('Otchyot po raspoznannym nomeram', pageW / 2, 18, { align: 'center' });
+    pdf.text(t('pdf.report'), pageW / 2, 18, { align: 'center' });
     pdf.setFontSize(11);
     pdf.setFont('helvetica', 'normal');
     pdf.setTextColor('#6b7280');
     const period = document.getElementById('badgePeriod').textContent;
-    pdf.text('Period: ' + transliterate(period), pageW / 2, 26, { align: 'center' });
+    pdf.text(t('pdf.period') + transliterate(period), pageW / 2, 26, { align: 'center' });
 
     // Fit image
     const imgW = pageW - margin * 2;
@@ -1109,10 +1289,10 @@ async function exportPDF() {
       }
     }
 
-    const filename = 'Отчет_номера_' + new Date().toISOString().slice(0,10) + '.pdf';
+    const filename = t('pdf.filename') + new Date().toISOString().slice(0,10) + '.pdf';
     pdf.save(filename);
   } catch (err) {
-    alert('Ошибка при создании PDF: ' + err.message);
+    alert(t('pdf.error') + err.message);
     console.error(err);
   } finally {
     loading.classList.remove('show');
@@ -1121,7 +1301,7 @@ async function exportPDF() {
 
 // jsPDF builtin fonts don't support Cyrillic — transliterate the small label only
 function transliterate(s) {
-  const map = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'sch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya'};
+  const map = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'sch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya','ә':'a','ғ':'g','қ':'q','ң':'n','ө':'o','ұ':'u','ү':'u','һ':'h','і':'i'};
   return s.split('').map(ch => {
     const lower = ch.toLowerCase();
     const t = map[lower];
