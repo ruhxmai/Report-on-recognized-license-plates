@@ -1181,7 +1181,7 @@ function renderHourly(data, dates, camList) {
 }
 
 function renderTable(dates, camList, data) {
-  const t = document.getElementById('summaryTable');
+  const tableEl = document.getElementById('summaryTable');
   let html = `<thead><tr><th>${t('table.date')}</th>`;
   camList.forEach(c => html += `<th>${nameFor(c)}</th>`);
   html += `<th>${t('table.total')}</th></tr></thead><tbody>`;
@@ -1201,7 +1201,7 @@ function renderTable(dates, camList, data) {
   html += `<tr class="total-row"><td>${t('table.total')}</td>`;
   totals.forEach(v => html += `<td>${fmtNum(v)}</td>`);
   html += `<td>${fmtNum(grand)}</td></tr></tbody>`;
-  t.innerHTML = html;
+  tableEl.innerHTML = html;
 }
 
 function destroyChart(key) { if (charts[key]) { charts[key].destroy(); delete charts[key]; } }
