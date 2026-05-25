@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>Отчёт по распознанным номерам</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --panel-2: #f5f6f8;
+    --text: #1f2430;
+    --muted: #6b7280;
+    --accent: #f39200;
+    --accent-soft: #fff4e0;
+    --accent-dark: #d97e00;
+    --border: #e7e9ee;
+    --success: #16a34a;
+    --shadow: 0 1px 3px rgba(15,23,42,0.06), 0 1px 2px rgba(15,23,42,0.04);
+    --shadow-lg: 0 4px 16px rgba(15,23,42,0.08);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+
+  header {
+    background: white;
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  header h1 .accent { color: var(--accent); }
+  header .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  .btn {
+    background: var(--accent);
+    color: white;
+    padding: 10px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .btn:hover { background: var(--accent-dark); transform: translateY(-1px); box-shadow: var(--shadow-lg); }
+  .btn input { display: none; }
+  .btn.ghost {
+    background: white;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn.ghost:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-dark); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .status { color: var(--muted); font-size: 13px; padding: 0 8px; }
+
+  main { padding: 24px 32px 80px; max-width: 1400px; margin: 0 auto; }
+
+  .empty {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--muted);
+    background: white;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    margin-top: 24px;
+  }
+  .empty .icon {
+    width: 64px; height: 64px; margin: 0 auto 16px;
+    background: var(--accent-soft);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px;
+  }
+  .empty h2 { color: var(--text); margin: 0 0 8px; font-size: 22px; }
+  .empty p { margin: 4px 0; font-size: 14px; }
+
+  .filter-bar {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+    display: flex;
+    gap: 28px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 8px; }
+  .filter-group .label {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+  .gate-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    background: white;
+    border: 1.5px solid var(--border);
+    color: var(--text);
+    padding: 8px 16px;
+    border-radius: 24px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s;
+    user-select: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .chip:hover { border-color: var(--accent); }
+  .chip.active {
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    border-color: var(--accent);
+  }
+  .chip.all-chip.active { background: var(--accent); color: white; }
+  .chip .dot {
+    display: inline-block;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+  }
+
+  .date-row { display: flex; gap: 8px; align-items: center; }
+  .date-input {
+    background: white;
+    border: 1.5px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .date-input:focus { outline: none; border-color: var(--accent); }
+  .date-input::-webkit-calendar-picker-indicator { filter: invert(0.5); cursor: pointer; }
+  .date-separator { color: var(--muted); font-size: 13px; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .stat {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+    transition: transform 0.15s;
+  }
+  .stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+  .stat .label {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+  .stat .value {
+    font-size: 28px;
+    font-weight: 700;
+    margin-top: 8px;
+    color: var(--text);
+  }
+  .stat .delta { font-size: 12px; color: var(--accent-dark); margin-top: 4px; font-weight: 500; }
+  .stat.accent { background: linear-gradient(135deg, var(--accent) 0%, #ff9f1a 100%); color: white; border: none; }
+  .stat.accent .label, .stat.accent .value, .stat.accent .delta { color: white; }
+
+  .card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+  }
+  .card h2 {
+    margin: 0 0 4px 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card h2 .badge {
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+  .card .hint { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  .chart-wrap { position: relative; height: 340px; }
+  .chart-wrap.tall { height: 420px; }
+  .chart-wrap.small { height: 280px; }
+  .chart-wrap.huge { height: 520px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+  table.preview {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.preview th, table.preview td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  table.preview th {
+    color: var(--muted);
+    font-weight: 600;
+    background: var(--panel-2);
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+  }
+  table.preview tr:hover td { background: var(--accent-soft); }
+  table.preview tr.total-row td { background: var(--panel-2); font-weight: 700; border-top: 2px solid var(--border); }
+
+  .pdf-loading {
+    position: fixed; inset: 0;
+    background: rgba(255,255,255,0.9);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 1000;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .pdf-loading.show { display: flex; }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 4px solid var(--accent-soft);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Отчёт по <span class="accent">распознанным номерам</span></h1>
+    <div class="sub">Загрузите файл — выберите камеры, период и получите наглядный отчёт</div>
+  </div>
+  <div class="actions">
+    <label class="btn">
+      Загрузить файл
+      <input type="file" id="fileInput" accept=".xlsx,.csv" multiple />
+    </label>
+    <button class="btn ghost" id="pdfBtn" disabled>Скачать PDF</button>
+    <span class="status" id="status">Файл не загружен</span>
+  </div>
+</header>
+
+<main>
+  <div id="empty" class="empty">
+    <div class="icon">📊</div>
+    <h2>Загрузите файл, чтобы начать</h2>
+    <p>Поддерживаются форматы <b>.xlsx</b> и <b>.csv</b></p>
+    <p>Например: «Исходник за все время.csv» или «Новая таблица.xlsx»</p>
+  </div>
+
+  <div id="dashboard" style="display:none;">
+    <div class="filter-bar">
+      <div class="filter-group" style="flex:1; min-width:280px;">
+        <span class="label">Выберите камеры</span>
+        <div class="gate-chips" id="gateChips"></div>
+      </div>
+      <div class="filter-group">
+        <span class="label">Период с — по</span>
+        <div class="date-row">
+          <input type="date" class="date-input" id="dateFrom" />
+          <span class="date-separator">—</span>
+          <input type="date" class="date-input" id="dateTo" />
+        </div>
+      </div>
+      <div class="filter-group">
+        <span class="label">&nbsp;</span>
+        <button class="btn ghost" id="resetBtn">Сбросить фильтры</button>
+      </div>
+    </div>
+
+    <div id="reportArea">
+      <div class="stats" id="stats"></div>
+
+      <div class="card">
+        <h2>Распознавания по дням <span class="badge" id="badgePeriod"></span></h2>
+        <div class="hint">Столбики с накоплением — каждая камера своим цветом</div>
+        <div class="chart-wrap tall"><canvas id="chartDaily"></canvas></div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Динамика по дням</h2>
+          <div class="hint">Линии по камерам и общая сумма (пунктир)</div>
+          <div class="chart-wrap"><canvas id="chartLine"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Доля камер</h2>
+          <div class="hint">Какой процент даёт каждая камера</div>
+          <div class="chart-wrap"><canvas id="chartPie"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Всего по камерам</h2>
+        <div class="chart-wrap small"><canvas id="chartTotals"></canvas></div>
+      </div>
+
+      <div class="card" id="hourlyCard" style="display:none;">
+        <h2 id="hourlyTitle">Почасовая активность</h2>
+        <div class="hint" id="hourlyHint">Показывается при выборе 1–3 дней</div>
+        <div class="chart-wrap huge"><canvas id="chartHourly"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2>Сводная таблица</h2>
+        <div style="overflow-x:auto;"><table class="preview" id="summaryTable"></table></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="pdf-loading" id="pdfLoading">
+  <div class="spinner"></div>
+  <div style="font-size: 14px; color: var(--muted);">Формирую PDF…</div>
+</div>
+
+<script>
+// ============================================================================
+// КОНСТАНТЫ
+// ============================================================================
+const MONTHS_RU = ['Января','Февраля','Марта','Апреля','Мая','Июня','Июля','Августа','Сентября','Октября','Ноября','Декабря'];
+const WEEKDAYS_RU = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+const WEEKDAYS_SHORT_RU = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+
+const CAMERA_COLORS = {
+  'vorota4':     '#f39200',
+  'vorota5':     '#16a34a',
+  'vorota6':     '#2563eb',
+  '5vorota':     '#16a34a',
+  'SalemVorota': '#a855f7'
+};
+const CAMERA_NICE = {
+  'vorota4':     'Ворота 4',
+  'vorota5':     'Ворота 5',
+  'vorota6':     'Ворота 6',
+  '5vorota':     'Ворота 5',
+  'SalemVorota': 'Ворота Salem'
+};
+function colorFor(cam) {
+  if (CAMERA_COLORS[cam]) return CAMERA_COLORS[cam];
+  // fallback hash colour
+  let h = 0; for (let i = 0; i < cam.length; i++) h = (h * 31 + cam.charCodeAt(i)) >>> 0;
+  const hue = h % 360;
+  return `hsl(${hue}, 70%, 50%)`;
+}
+function nameFor(cam) { return CAMERA_NICE[cam] || cam; }
+
+// ============================================================================
+// СОСТОЯНИЕ
+// ============================================================================
+let charts = {};
+let currentData = null;
+let filter = { cameras: new Set(), from: null, to: null };
+
+document.getElementById('fileInput').addEventListener('change', handleFiles);
+document.getElementById('resetBtn').addEventListener('click', resetFilter);
+document.getElementById('dateFrom').addEventListener('change', onDateChange);
+document.getElementById('dateTo').addEventListener('change', onDateChange);
+document.getElementById('pdfBtn').addEventListener('click', exportPDF);
+
+// ============================================================================
+// ЗАГРУЗКА ФАЙЛОВ
+// ============================================================================
+async function handleFiles(e) {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  document.getElementById('status').textContent = 'Чтение файлов…';
+
+  const aggregate = {
+    byDate: {},              // 'YYYY-MM-DD' -> { cam: count }
+    byDateHour: {},          // 'YYYY-MM-DD' -> { cam: number[24] }
+    fileNames: []
+  };
+
+  for (const file of files) {
+    aggregate.fileNames.push(file.name);
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith('.csv')) {
+      const text = await file.text();
+      parseCSV(text, aggregate);
+    } else {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      parseWorkbook(wb, aggregate);
+    }
+  }
+
+  document.getElementById('status').textContent = '✓ ' + aggregate.fileNames.join(', ');
+  document.getElementById('empty').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('pdfBtn').disabled = false;
+
+  currentData = aggregate;
+  initFilters(aggregate);
+  render();
+}
+
+function parseCSV(text, agg) {
+  const lines = text.split(/\r?\n/);
+  if (!lines.length) return;
+  const sep = lines[0].includes(';') ? ';' : ',';
+  const header = lines[0].split(sep).map(s => s.trim());
+  const tsIdx  = header.findIndex(h => /timestamp|date|время|дата/i.test(h));
+  const camIdx = header.findIndex(h => /camera|камера/i.test(h));
+  if (tsIdx < 0 || camIdx < 0) return;
+
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line) continue;
+    const parts = line.split(sep);
+    const ts = (parts[tsIdx] || '').trim();
+    const cam = (parts[camIdx] || '').trim();
+    if (!ts || !cam) continue;
+    addRawEvent(agg, ts, cam);
+  }
+}
+
+function parseWorkbook(wb, agg) {
+  for (const sheetName of wb.SheetNames) {
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+    if (!rows.length) continue;
+    const header  = (rows[0] || []).map(v => String(v || '').trim());
+    const header2 = (rows[1] || []).map(v => String(v || '').trim());
+
+    if (isRawHeader(header)) {
+      parseRawRows(rows, agg);
+    } else if (isSummaryHeader(header) || isSummaryHeader(header2)) {
+      parseSummaryRows(rows, agg);
+    }
+  }
+}
+function isRawHeader(h)     { return h.includes('Timestamp') && h.includes('Camera'); }
+function isSummaryHeader(h) { return h.some(x => /Дата/i.test(x)) && h.some(x => /Ворота/i.test(x)); }
+
+function parseRawRows(rows, agg) {
+  const header = rows[0].map(v => String(v || '').trim());
+  const tsIdx = header.indexOf('Timestamp');
+  const camIdx = header.indexOf('Camera');
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i]; if (!r) continue;
+    const ts = r[tsIdx]; const cam = r[camIdx];
+    if (!ts || !cam) continue;
+    addRawEvent(agg, String(ts), String(cam));
+  }
+}
+
+function addRawEvent(agg, ts, cam) {
+  const m = ts.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):/);
+  if (!m) return;
+  const dateKey = m[1] + '-' + m[2] + '-' + m[3];
+  const hour = parseInt(m[4], 10);
+
+  if (!agg.byDate[dateKey]) agg.byDate[dateKey] = {};
+  agg.byDate[dateKey][cam] = (agg.byDate[dateKey][cam] || 0) + 1;
+
+  if (!agg.byDateHour[dateKey]) agg.byDateHour[dateKey] = {};
+  if (!agg.byDateHour[dateKey][cam]) agg.byDateHour[dateKey][cam] = new Array(24).fill(0);
+  if (hour >= 0 && hour < 24) agg.byDateHour[dateKey][cam][hour]++;
+}
+
+function parseSummaryRows(rows, agg) {
+  let headerIdx = -1;
+  for (let i = 0; i < Math.min(rows.length, 5); i++) {
+    const h = (rows[i] || []).map(v => String(v || '').trim());
+    if (isSummaryHeader(h)) { headerIdx = i; break; }
+  }
+  if (headerIdx < 0) return;
+  const header = rows[headerIdx].map(v => String(v || '').trim());
+  const dateIdx = header.findIndex(x => /Дата/i.test(x));
+  const gateCols = [];
+  header.forEach((name, idx) => { if (/Ворота/i.test(name)) gateCols.push({ name, idx }); });
+
+  // Without a year, assume current year of the data; default 2026
+  const year = 2026;
+  for (let i = headerIdx + 1; i < rows.length; i++) {
+    const r = rows[i]; if (!r) continue;
+    const raw = r[dateIdx]; if (!raw) continue;
+    const s = String(raw).trim();
+    if (/итого/i.test(s)) continue;
+    const m = s.match(/(\d{2})[.\/](\d{2})/);
+    if (!m) continue;
+    const dateKey = year + '-' + m[1] + '-' + m[2];
+    if (!agg.byDate[dateKey]) agg.byDate[dateKey] = {};
+    for (const g of gateCols) {
+      const v = Number(r[g.idx]);
+      if (!isNaN(v) && v > 0) {
+        agg.byDate[dateKey][g.name] = (agg.byDate[dateKey][g.name] || 0) + v;
+      }
+    }
+  }
+}
+
+// ============================================================================
+// ФИЛЬТРЫ
+// ============================================================================
+function initFilters(agg) {
+  const dates = Object.keys(agg.byDate).sort();
+  const cams = new Set();
+  dates.forEach(d => Object.keys(agg.byDate[d]).forEach(c => cams.add(c)));
+  const camList = Array.from(cams).sort();
+
+  filter.cameras = new Set(camList);
+  filter.from = dates[0] || null;
+  filter.to = dates[dates.length - 1] || null;
+
+  const chipsEl = document.getElementById('gateChips');
+  chipsEl.innerHTML = '';
+  const allChip = makeChip('Все камеры', true, () => {
+    if (filter.cameras.size === camList.length) {
+      // clear all -> snap back to all to avoid empty state
+      return;
+    }
+    filter.cameras = new Set(camList);
+    refreshChipsUI(camList);
+    render();
+  });
+  allChip.classList.add('all-chip');
+  allChip.dataset.role = 'all';
+  chipsEl.appendChild(allChip);
+
+  camList.forEach(c => {
+    const chip = makeChip(
+      `<span class="dot" style="background:${colorFor(c)}"></span>${nameFor(c)}`,
+      true,
+      () => {
+        if (filter.cameras.has(c)) filter.cameras.delete(c);
+        else filter.cameras.add(c);
+        if (filter.cameras.size === 0) filter.cameras = new Set(camList);
+        refreshChipsUI(camList);
+        render();
+      }
+    );
+    chip.dataset.cam = c;
+    chipsEl.appendChild(chip);
+  });
+  refreshChipsUI(camList);
+
+  const fromEl = document.getElementById('dateFrom');
+  const toEl = document.getElementById('dateTo');
+  fromEl.min = dates[0]; fromEl.max = dates[dates.length - 1];
+  toEl.min   = dates[0]; toEl.max   = dates[dates.length - 1];
+  fromEl.value = filter.from;
+  toEl.value   = filter.to;
+}
+
+function makeChip(html, active, onClick) {
+  const el = document.createElement('div');
+  el.className = 'chip' + (active ? ' active' : '');
+  el.innerHTML = html;
+  el.addEventListener('click', onClick);
+  return el;
+}
+
+function refreshChipsUI(camList) {
+  const allActive = filter.cameras.size === camList.length;
+  document.querySelectorAll('#gateChips .chip').forEach(c => {
+    if (c.dataset.role === 'all') {
+      c.classList.toggle('active', allActive);
+    } else {
+      c.classList.toggle('active', filter.cameras.has(c.dataset.cam));
+    }
+  });
+}
+
+function onDateChange() {
+  const fromEl = document.getElementById('dateFrom');
+  const toEl   = document.getElementById('dateTo');
+  filter.from = fromEl.value;
+  filter.to   = toEl.value;
+  if (filter.from && filter.to && filter.from > filter.to) {
+    [filter.from, filter.to] = [filter.to, filter.from];
+    fromEl.value = filter.from; toEl.value = filter.to;
+  }
+  render();
+}
+
+function resetFilter() {
+  if (!currentData) return;
+  initFilters(currentData);
+  render();
+}
+
+function applyFilter(agg) {
+  const dates = Object.keys(agg.byDate)
+    .filter(d => (!filter.from || d >= filter.from) && (!filter.to || d <= filter.to))
+    .sort();
+  const filtered = { dates, byDate: {}, byDateHour: {} };
+  dates.forEach(d => {
+    filtered.byDate[d] = {};
+    filter.cameras.forEach(c => {
+      if (agg.byDate[d][c] != null) filtered.byDate[d][c] = agg.byDate[d][c];
+    });
+    if (agg.byDateHour[d]) {
+      filtered.byDateHour[d] = {};
+      filter.cameras.forEach(c => {
+        if (agg.byDateHour[d][c]) filtered.byDateHour[d][c] = agg.byDateHour[d][c];
+      });
+    }
+  });
+  return filtered;
+}
+
+// ============================================================================
+// ФОРМАТЫ
+// ============================================================================
+function formatDateRu(dateKey) {
+  // 'YYYY-MM-DD' -> '15 Мая 2026, Пятница'
+  const m = dateKey.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return dateKey;
+  const day = parseInt(m[3], 10);
+  const month = MONTHS_RU[parseInt(m[2], 10) - 1];
+  const wd = WEEKDAYS_RU[new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00`).getDay()];
+  return `${day} ${month} ${m[1]}, ${wd}`;
+}
+function formatDateMid(dateKey) {
+  // 'YYYY-MM-DD' -> '15 Мая 2026'
+  const m = dateKey.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return dateKey;
+  return `${parseInt(m[3],10)} ${MONTHS_RU[parseInt(m[2],10) - 1]} ${m[1]}`;
+}
+function formatDateShort(dateKey) {
+  // 'YYYY-MM-DD' -> '15 Мая (Пт)'
+  const m = dateKey.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return dateKey;
+  const wd = WEEKDAYS_SHORT_RU[new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00`).getDay()];
+  return `${parseInt(m[3],10)} ${MONTHS_RU[parseInt(m[2],10) - 1]} (${wd})`;
+}
+function fmtNum(n) { return n.toLocaleString('ru-RU'); }
+
+// ============================================================================
+// РЕНДЕР
+// ============================================================================
+function render() {
+  if (!currentData) return;
+  const data = applyFilter(currentData);
+  const dates = data.dates;
+
+  const cams = new Set();
+  dates.forEach(d => Object.keys(data.byDate[d]).forEach(c => cams.add(c)));
+  const camList = Array.from(cams).sort();
+
+  // Totals
+  const totalsByCam = {};
+  camList.forEach(c => totalsByCam[c] = dates.reduce((s, d) => s + (data.byDate[d][c] || 0), 0));
+  const dayTotals = dates.map(d => camList.reduce((s, c) => s + (data.byDate[d][c] || 0), 0));
+  const grandTotal = dayTotals.reduce((a, b) => a + b, 0);
+  const avgDay = dates.length ? Math.round(grandTotal / dates.length) : 0;
+  const maxIdx = dayTotals.indexOf(Math.max(...dayTotals, 0));
+  const peakDay  = dates[maxIdx];
+  const peakVal  = dayTotals[maxIdx] || 0;
+
+  // Period badge
+  document.getElementById('badgePeriod').textContent =
+    dates.length === 0 ? 'нет данных'
+    : dates.length === 1 ? formatDateRu(dates[0])
+    : `${formatDateMid(dates[0])} — ${formatDateMid(dates[dates.length-1])} · ${dates.length} дн.`;
+
+  // Stats
+  renderStats({ grandTotal, days: dates.length, avgDay, peakDay, peakVal, totalsByCam, camList });
+
+  const labels = dates.map(formatDateShort);
+
+  // Daily stacked bar
+  destroyChart('chartDaily');
+  charts.chartDaily = new Chart(document.getElementById('chartDaily'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: camList.map(c => ({
+        label: nameFor(c),
+        data: dates.map(d => data.byDate[d][c] || 0),
+        backgroundColor: colorFor(c),
+        borderRadius: 4
+      }))
+    },
+    options: stackedOpts()
+  });
+
+  // Line
+  destroyChart('chartLine');
+  charts.chartLine = new Chart(document.getElementById('chartLine'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        ...camList.map(c => ({
+          label: nameFor(c),
+          data: dates.map(d => data.byDate[d][c] || 0),
+          borderColor: colorFor(c),
+          backgroundColor: colorFor(c) + '22',
+          tension: 0.3,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          borderWidth: 2
+        })),
+        {
+          label: 'Всего',
+          data: dayTotals,
+          borderColor: '#1f2430',
+          borderDash: [6, 4],
+          tension: 0.3,
+          pointRadius: 3,
+          borderWidth: 2
+        }
+      ]
+    },
+    options: baseOpts()
+  });
+
+  // Pie
+  destroyChart('chartPie');
+  charts.chartPie = new Chart(document.getElementById('chartPie'), {
+    type: 'doughnut',
+    data: {
+      labels: camList.map(nameFor),
+      datasets: [{
+        data: camList.map(c => totalsByCam[c]),
+        backgroundColor: camList.map(colorFor),
+        borderColor: '#fff',
+        borderWidth: 3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#1f2430', font: { size: 13 } }, position: 'bottom' },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const total = ctx.dataset.data.reduce((a,b) => a+b, 0);
+              const pct = total ? ((ctx.parsed/total)*100).toFixed(1) : 0;
+              return `${ctx.label}: ${fmtNum(ctx.parsed)} (${pct}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+
+  // Totals bar
+  destroyChart('chartTotals');
+  charts.chartTotals = new Chart(document.getElementById('chartTotals'), {
+    type: 'bar',
+    data: {
+      labels: camList.map(nameFor),
+      datasets: [{
+        label: 'Всего',
+        data: camList.map(c => totalsByCam[c]),
+        backgroundColor: camList.map(colorFor),
+        borderRadius: 6
+      }]
+    },
+    options: { ...baseOpts(false), indexAxis: 'y' }
+  });
+
+  // Hourly — only when 1–3 days selected and we have raw data
+  renderHourly(data, dates, camList);
+
+  // Table
+  renderTable(dates, camList, data);
+}
+
+function renderStats(s) {
+  const el = document.getElementById('stats');
+  let html = '';
+  html += `<div class="stat accent">
+    <div class="label">Всего распознано</div>
+    <div class="value">${fmtNum(s.grandTotal)}</div>
+    <div class="delta">за выбранный период</div>
+  </div>`;
+  html += statBox('Дней в отчёте', s.days);
+  html += statBox('В среднем за день', fmtNum(s.avgDay));
+  if (s.peakDay) html += statBox('Самый загруженный день', fmtNum(s.peakVal), formatDateRu(s.peakDay));
+  s.camList.forEach(c => {
+    const pct = s.grandTotal ? ((s.totalsByCam[c] / s.grandTotal) * 100).toFixed(1) : 0;
+    html += statBox(nameFor(c), fmtNum(s.totalsByCam[c]), pct + '% от общего');
+  });
+  el.innerHTML = html;
+}
+function statBox(label, value, delta) {
+  return `<div class="stat">
+    <div class="label">${label}</div>
+    <div class="value">${value}</div>
+    ${delta ? `<div class="delta">${delta}</div>` : ''}
+  </div>`;
+}
+
+function renderHourly(data, dates, camList) {
+  const card = document.getElementById('hourlyCard');
+  const title = document.getElementById('hourlyTitle');
+  const hint = document.getElementById('hourlyHint');
+
+  // Need raw hourly data
+  const hasHourly = dates.some(d => data.byDateHour[d] && Object.keys(data.byDateHour[d]).length);
+  if (!hasHourly || dates.length === 0 || dates.length > 3) {
+    card.style.display = 'none';
+    destroyChart('chartHourly');
+    return;
+  }
+  card.style.display = '';
+
+  if (dates.length === 1) {
+    title.textContent = `Почасовая активность — ${formatDateRu(dates[0])}`;
+    hint.textContent = 'Распределение распознаваний по часам суток';
+  } else {
+    title.textContent = `Почасовая активность по дням`;
+    hint.textContent = `Сравнение часов для выбранных ${dates.length} дней (каждый день — своя группа столбиков)`;
+  }
+
+  // Build labels:
+  //   1 day  -> ['00:00','01:00',...,'23:00']
+  //   2-3 days -> '00 / 15 Мая', '01 / 15 Мая', ..., '23 / 15 Мая', '00 / 16 Мая', ...
+  // To make day separation visually obvious for >1 day, we insert spacer columns
+  // and alternating background bands.
+
+  const labels = [];
+  const dayBounds = []; // {start, end, dateKey}
+  const sepIndices = new Set();
+
+  dates.forEach((d, di) => {
+    if (di > 0) {
+      labels.push(''); // visual spacer column
+      sepIndices.add(labels.length - 1);
+    }
+    const start = labels.length;
+    for (let h = 0; h < 24; h++) {
+      labels.push(dates.length === 1
+        ? String(h).padStart(2, '0') + ':00'
+        : String(h).padStart(2, '0'));
+    }
+    dayBounds.push({ start, end: labels.length - 1, dateKey: d });
+  });
+
+  // datasets per camera
+  const datasets = camList.map(c => {
+    const arr = new Array(labels.length).fill(null);
+    dayBounds.forEach(b => {
+      const hours = (data.byDateHour[b.dateKey] || {})[c];
+      if (hours) {
+        for (let h = 0; h < 24; h++) arr[b.start + h] = hours[h];
+      } else {
+        for (let h = 0; h < 24; h++) arr[b.start + h] = 0;
+      }
+    });
+    return {
+      label: nameFor(c),
+      data: arr,
+      backgroundColor: colorFor(c),
+      borderRadius: 3,
+      stack: 'hours'
+    };
+  });
+
+  // Plugin: paint alternating day bands + draw day labels above each block
+  const bandsPlugin = {
+    id: 'dayBands',
+    beforeDatasetsDraw(chart) {
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea || !scales.x) return;
+      const xs = scales.x;
+      dayBounds.forEach((b, i) => {
+        const left  = xs.getPixelForValue(b.start) - (xs.getPixelForValue(1) - xs.getPixelForValue(0)) / 2;
+        const right = xs.getPixelForValue(b.end)   + (xs.getPixelForValue(1) - xs.getPixelForValue(0)) / 2;
+        ctx.save();
+        ctx.fillStyle = (i % 2 === 0) ? 'rgba(243,146,0,0.04)' : 'rgba(31,36,48,0.03)';
+        ctx.fillRect(left, chartArea.top, right - left, chartArea.bottom - chartArea.top);
+        // day label header — pill style with date
+        if (dates.length > 1) {
+          const labelText = formatDateShort(b.dateKey);
+          ctx.font = '700 13px -apple-system, "Segoe UI", Roboto, sans-serif';
+          const tw = ctx.measureText(labelText).width;
+          const cx = (left + right) / 2;
+          const py = chartArea.top - 22;
+          const pillW = tw + 18;
+          ctx.fillStyle = '#f39200';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(cx - pillW/2, py - 2, pillW, 22, 11);
+          else ctx.rect(cx - pillW/2, py - 2, pillW, 22);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labelText, cx, py + 9);
+          ctx.textBaseline = 'alphabetic';
+        }
+        // vertical separator — thick orange dashed line
+        if (i > 0) {
+          ctx.strokeStyle = '#f39200';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(left, chartArea.top - 8);
+          ctx.lineTo(left, chartArea.bottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      });
+    }
+  };
+
+  destroyChart('chartHourly');
+  charts.chartHourly = new Chart(document.getElementById('chartHourly'), {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      layout: { padding: { top: dates.length > 1 ? 36 : 4 } },
+      plugins: {
+        legend: { labels: { color: '#1f2430' }, position: 'top' },
+        tooltip: {
+          callbacks: {
+            title: (items) => {
+              if (!items.length) return '';
+              const idx = items[0].dataIndex;
+              const band = dayBounds.find(b => idx >= b.start && idx <= b.end);
+              if (!band) return '';
+              const hour = idx - band.start;
+              return `${formatDateRu(band.dateKey)}, ${String(hour).padStart(2,'0')}:00`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          ticks: { color: '#6b7280', autoSkip: false, maxRotation: 0,
+            callback: function(val) {
+              const lbl = this.getLabelForValue(val);
+              return lbl;
+            }
+          },
+          grid: { display: false }
+        },
+        y: {
+          stacked: true,
+          ticks: { color: '#6b7280' },
+          grid: { color: '#f0f1f4' },
+          beginAtZero: true
+        }
+      }
+    },
+    plugins: [bandsPlugin]
+  });
+}
+
+function renderTable(dates, camList, data) {
+  const t = document.getElementById('summaryTable');
+  let html = '<thead><tr><th>Дата</th>';
+  camList.forEach(c => html += `<th>${nameFor(c)}</th>`);
+  html += '<th>Итого</th></tr></thead><tbody>';
+  let totals = camList.map(_ => 0);
+  let grand = 0;
+  dates.forEach(d => {
+    html += `<tr><td>${formatDateRu(d)}</td>`;
+    let row = 0;
+    camList.forEach((c, i) => {
+      const v = data.byDate[d][c] || 0;
+      totals[i] += v; row += v;
+      html += `<td>${fmtNum(v)}</td>`;
+    });
+    grand += row;
+    html += `<td><b>${fmtNum(row)}</b></td></tr>`;
+  });
+  html += `<tr class="total-row"><td>Итого</td>`;
+  totals.forEach(v => html += `<td>${fmtNum(v)}</td>`);
+  html += `<td>${fmtNum(grand)}</td></tr></tbody>`;
+  t.innerHTML = html;
+}
+
+function destroyChart(key) { if (charts[key]) { charts[key].destroy(); delete charts[key]; } }
+
+function baseOpts(showLegend = true) {
+  return {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: showLegend, labels: { color: '#1f2430', font: { size: 12 } }, position: 'top' },
+      tooltip: { mode: 'index', intersect: false, backgroundColor: '#1f2430', padding: 10, titleColor: '#fff', bodyColor: '#fff' }
+    },
+    scales: {
+      x: { ticks: { color: '#6b7280' }, grid: { display: false } },
+      y: { ticks: { color: '#6b7280' }, grid: { color: '#f0f1f4' }, beginAtZero: true }
+    }
+  };
+}
+function stackedOpts() {
+  const o = baseOpts(true);
+  o.scales.x.stacked = true;
+  o.scales.y.stacked = true;
+  return o;
+}
+
+// ============================================================================
+// PDF
+// ============================================================================
+async function exportPDF() {
+  if (!currentData) return;
+  const loading = document.getElementById('pdfLoading');
+  loading.classList.add('show');
+
+  try {
+    const area = document.getElementById('reportArea');
+    const canvas = await html2canvas(area, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      windowWidth: area.scrollWidth
+    });
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const margin = 8;
+
+    // Title page
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(18);
+    pdf.setTextColor('#1f2430');
+    pdf.text('Otchyot po raspoznannym nomeram', pageW / 2, 18, { align: 'center' });
+    pdf.setFontSize(11);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setTextColor('#6b7280');
+    const period = document.getElementById('badgePeriod').textContent;
+    pdf.text('Period: ' + transliterate(period), pageW / 2, 26, { align: 'center' });
+
+    // Fit image
+    const imgW = pageW - margin * 2;
+    const imgH = canvas.height * imgW / canvas.width;
+    const startY = 32;
+
+    if (imgH <= pageH - startY - margin) {
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', margin, startY, imgW, imgH);
+    } else {
+      // Multi-page split
+      const pageContentH = pageH - startY - margin;
+      const pxPerMm = canvas.width / imgW;
+      const sliceHpx = pageContentH * pxPerMm;
+      let y = 0;
+      let isFirst = true;
+      while (y < canvas.height) {
+        const h = Math.min(sliceHpx, canvas.height - y);
+        const slice = document.createElement('canvas');
+        slice.width = canvas.width;
+        slice.height = h;
+        slice.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+        if (!isFirst) pdf.addPage();
+        pdf.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG',
+          margin, isFirst ? startY : margin,
+          imgW, h / pxPerMm);
+        y += h;
+        isFirst = false;
+      }
+    }
+
+    const filename = 'Отчет_номера_' + new Date().toISOString().slice(0,10) + '.pdf';
+    pdf.save(filename);
+  } catch (err) {
+    alert('Ошибка при создании PDF: ' + err.message);
+    console.error(err);
+  } finally {
+    loading.classList.remove('show');
+  }
+}
+
+// jsPDF builtin fonts don't support Cyrillic — transliterate the small label only
+function transliterate(s) {
+  const map = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'sch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya'};
+  return s.split('').map(ch => {
+    const lower = ch.toLowerCase();
+    const t = map[lower];
+    if (t == null) return ch;
+    return ch === lower ? t : (t.charAt(0).toUpperCase() + t.slice(1));
+  }).join('');
+}
+</script>
+</body>
+</html>
