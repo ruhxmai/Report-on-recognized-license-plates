@@ -638,8 +638,9 @@ function parseCSV(text, agg) {
   if (!lines.length) return;
   const sep = lines[0].includes(';') ? ';' : ',';
   const header = lines[0].split(sep).map(s => s.trim());
-  const tsIdx  = header.findIndex(h => /timestamp|date|время|дата/i.test(h));
-  const camIdx = header.findIndex(h => /camera|камера/i.test(h));
+  const tsIdx   = header.findIndex(h => /timestamp|date|время|дата/i.test(h));
+  const camIdx  = header.findIndex(h => /camera|камера/i.test(h));
+  const dataIdx = header.findIndex(h => /^data$/i.test(h));
   if (tsIdx < 0 || camIdx < 0) return;
 
   for (let i = 1; i < lines.length; i++) {
@@ -648,8 +649,9 @@ function parseCSV(text, agg) {
     const parts = line.split(sep);
     const ts = (parts[tsIdx] || '').trim();
     const cam = (parts[camIdx] || '').trim();
+    const data = dataIdx >= 0 ? (parts[dataIdx] || '') : '';
     if (!ts || !cam) continue;
-    addRawEvent(agg, ts, cam);
+    addRawEvent(agg, ts, cam, data);
   }
 }
 
@@ -675,15 +677,20 @@ function parseRawRows(rows, agg) {
   const header = rows[0].map(v => String(v || '').trim());
   const tsIdx = header.indexOf('Timestamp');
   const camIdx = header.indexOf('Camera');
+  const dataIdx = header.indexOf('Data');
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i]; if (!r) continue;
     const ts = r[tsIdx]; const cam = r[camIdx];
     if (!ts || !cam) continue;
-    addRawEvent(agg, String(ts), String(cam));
+    const data = dataIdx >= 0 ? (r[dataIdx] || '') : '';
+    addRawEvent(agg, String(ts), String(cam), String(data));
   }
 }
 
-function addRawEvent(agg, ts, cam) {
+function addRawEvent(agg, ts, cam, data) {
+  // Skip records with direction: up — only count "down" and records without direction
+  if (data && /\bdirection:\s*up\b/i.test(data)) return;
+
   const m = ts.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):/);
   if (!m) return;
   const dateKey = m[1] + '-' + m[2] + '-' + m[3];
