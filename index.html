@@ -2,6 +2,9 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8" />
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
 <title>Отчёт по распознанным номерам</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -177,18 +180,41 @@
   }
 
   .date-row { display: flex; gap: 8px; align-items: center; }
-  .date-input {
+  .date-field {
+    display: inline-flex;
+    align-items: center;
     background: white;
     border: 1.5px solid var(--border);
-    color: var(--text);
-    padding: 8px 12px;
     border-radius: 8px;
-    font-size: 13px;
+    padding: 0;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .date-field:hover { border-color: var(--accent); }
+  .date-field:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .date-input {
+    background: transparent;
+    border: 0;
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 14px;
     font-family: inherit;
     cursor: pointer;
+    width: 100%;
+    min-width: 150px;
   }
-  .date-input:focus { outline: none; border-color: var(--accent); }
-  .date-input::-webkit-calendar-picker-indicator { filter: invert(0.5); cursor: pointer; }
+  .date-input:focus { outline: none; }
+  .date-input::-webkit-calendar-picker-indicator {
+    filter: invert(0.4) sepia(1) saturate(8) hue-rotate(0deg);
+    cursor: pointer;
+    margin-left: 6px;
+    opacity: 0.7;
+  }
+  .date-input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
   .date-separator { color: var(--muted); font-size: 13px; }
 
   .stats {
@@ -265,6 +291,8 @@
     width: 100%;
     border-collapse: collapse;
     font-size: 13px;
+    min-height: 40px;
+    display: table;
   }
   table.preview th, table.preview td {
     padding: 10px 12px;
@@ -300,6 +328,47 @@
     animation: spin 0.8s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Drag and drop overlay */
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(243, 146, 0, 0.08);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .drop-overlay.active { display: flex; }
+  .drop-overlay .box {
+    background: white;
+    border: 3px dashed var(--accent);
+    border-radius: 20px;
+    padding: 48px 64px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+  }
+  .drop-overlay .box .ico { font-size: 56px; margin-bottom: 12px; }
+  .drop-overlay .box h2 { margin: 0 0 6px 0; color: var(--accent); font-size: 22px; font-weight: 700; }
+  .drop-overlay .box p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  .empty.drop-target {
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    border: 2px dashed transparent;
+    border-radius: 16px;
+  }
+  .empty.drop-target:hover {
+    background: rgba(243, 146, 0, 0.04);
+    border-color: var(--accent);
+  }
+  .empty.drop-target.dragover {
+    background: rgba(243, 146, 0, 0.1);
+    border-color: var(--accent);
+    border-style: solid;
+  }
 </style>
 </head>
 <body>
@@ -323,11 +392,12 @@
 </header>
 
 <main>
-  <div id="empty" class="empty">
+  <div id="empty" class="empty drop-target">
     <div class="icon">📊</div>
     <h2 data-i18n="empty.title">Загрузите файл, чтобы начать</h2>
     <p data-i18n-html="empty.formats">Поддерживаются форматы <b>.xlsx</b> и <b>.csv</b></p>
     <p data-i18n="empty.example">Например: «Исходник за все время.csv» или «Новая таблица.xlsx»</p>
+    <p style="margin-top:18px; color: var(--accent); font-weight:600;" data-i18n="empty.drop">⬇ Перетащите файл сюда или нажмите кнопку «Загрузить файл»</p>
   </div>
 
   <div id="dashboard" style="display:none;">
@@ -339,9 +409,13 @@
       <div class="filter-group">
         <span class="label" data-i18n="filter.period">Период с — по</span>
         <div class="date-row">
-          <input type="date" class="date-input" id="dateFrom" />
+          <label class="date-field" for="dateFrom">
+            <input type="date" class="date-input" id="dateFrom" />
+          </label>
           <span class="date-separator">—</span>
-          <input type="date" class="date-input" id="dateTo" />
+          <label class="date-field" for="dateTo">
+            <input type="date" class="date-input" id="dateTo" />
+          </label>
         </div>
       </div>
       <div class="filter-group">
@@ -391,6 +465,14 @@
   </div>
 </main>
 
+<div class="drop-overlay" id="dropOverlay">
+  <div class="box">
+    <div class="ico">📥</div>
+    <h2 data-i18n="drop.title">Отпустите файл</h2>
+    <p data-i18n="drop.hint">.xlsx или .csv</p>
+  </div>
+</div>
+
 <div class="pdf-loading" id="pdfLoading">
   <div class="spinner"></div>
   <div style="font-size: 14px; color: var(--muted);" data-i18n="pdf.making">Формирую PDF…</div>
@@ -426,6 +508,9 @@ const I18N = {
     'empty.title': 'Загрузите файл, чтобы начать',
     'empty.formats': 'Поддерживаются форматы <b>.xlsx</b> и <b>.csv</b>',
     'empty.example': 'Например: «Исходник за все время.csv» или «Новая таблица.xlsx»',
+    'empty.drop': '⬇ Перетащите файл сюда или нажмите кнопку «Загрузить файл»',
+    'drop.title': 'Отпустите файл',
+    'drop.hint': '.xlsx или .csv',
     'filter.cameras': 'Выберите камеры',
     'filter.period': 'Период с — по',
     'filter.reset': 'Сбросить фильтры',
@@ -443,6 +528,8 @@ const I18N = {
     'card.hourly.hintOne': 'Распределение распознаваний по часам суток',
     'card.hourly.titleMany': 'Почасовая активность по дням',
     'card.hourly.hintMany': 'Сравнение часов для выбранных {n} дней (каждый день — своя группа столбиков)',
+    'card.hourly.titleSum': 'Почасовая активность — суммарно',
+    'card.hourly.hintSum': 'Сумма по часам за {n} дней (распределение нагрузки в течение суток)',
     'card.table.title': 'Сводная таблица',
     'pdf.making': 'Формирую PDF…',
     'pdf.error': 'Ошибка при создании PDF: ',
@@ -478,6 +565,9 @@ const I18N = {
     'empty.title': 'Бастау үшін файлды жүктеңіз',
     'empty.formats': '<b>.xlsx</b> және <b>.csv</b> форматтары қолданылады',
     'empty.example': 'Мысалы: «Исходник за все время.csv» немесе «Новая таблица.xlsx»',
+    'empty.drop': '⬇ Файлды осы жерге сүйреп әкеліңіз немесе «Файлды жүктеу» батырмасын басыңыз',
+    'drop.title': 'Файлды осында тастаңыз',
+    'drop.hint': '.xlsx немесе .csv',
     'filter.cameras': 'Камераларды таңдаңыз',
     'filter.period': 'Кезең (қайдан — қайда)',
     'filter.reset': 'Сүзгілерді тастау',
@@ -495,6 +585,8 @@ const I18N = {
     'card.hourly.hintOne': 'Тану нәтижелерінің тәулік сағаттары бойынша таралуы',
     'card.hourly.titleMany': 'Күндер бойынша сағаттық белсенділік',
     'card.hourly.hintMany': 'Таңдалған {n} күн үшін сағаттарды салыстыру (әр күн — жеке бағандар тобы)',
+    'card.hourly.titleSum': 'Сағаттық белсенділік — жиынтық',
+    'card.hourly.hintSum': '{n} күн ішіндегі сағаттар бойынша қосынды (тәулік ішіндегі жүктеме таралуы)',
     'card.table.title': 'Жиынтық кесте',
     'pdf.making': 'PDF құрылуда…',
     'pdf.error': 'PDF жасау қатесі: ',
@@ -559,6 +651,61 @@ document.getElementById('resetBtn').addEventListener('click', resetFilter);
 document.getElementById('dateFrom').addEventListener('change', onDateChange);
 document.getElementById('dateTo').addEventListener('change', onDateChange);
 document.getElementById('pdfBtn').addEventListener('click', exportPDF);
+
+// Click on the empty welcome card opens the file picker
+document.getElementById('empty').addEventListener('click', () => {
+  document.getElementById('fileInput').click();
+});
+
+// Drag-and-drop: drop a file anywhere on the page
+const dropOverlay = document.getElementById('dropOverlay');
+let dragDepth = 0;
+function hasFiles(e) {
+  if (!e.dataTransfer) return false;
+  return Array.from(e.dataTransfer.types || []).includes('Files');
+}
+window.addEventListener('dragenter', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  dropOverlay.classList.add('active');
+});
+window.addEventListener('dragover', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+});
+window.addEventListener('dragleave', (e) => {
+  if (!hasFiles(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) dropOverlay.classList.remove('active');
+});
+window.addEventListener('drop', async (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  dropOverlay.classList.remove('active');
+  const files = Array.from(e.dataTransfer.files || []).filter(f => {
+    const n = f.name.toLowerCase();
+    return n.endsWith('.csv') || n.endsWith('.xlsx');
+  });
+  if (!files.length) return;
+  // Reuse handleFiles by faking the event shape
+  await handleFiles({ target: { files, value: '' } });
+});
+
+// Click anywhere on the date "pill" opens the calendar picker
+document.querySelectorAll('.date-field').forEach(field => {
+  field.addEventListener('mousedown', (e) => {
+    const input = field.querySelector('input');
+    if (!input) return;
+    e.preventDefault();
+    input.focus();
+    if (typeof input.showPicker === 'function') {
+      try { input.showPicker(); } catch (_) {}
+    }
+  });
+});
 document.querySelectorAll('.lang-btn').forEach(btn => {
   btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
 });
@@ -631,6 +778,9 @@ async function handleFiles(e) {
   currentData = aggregate;
   initFilters(aggregate);
   render();
+
+  // Reset input so the same file can be re-selected later
+  e.target.value = '';
 }
 
 function parseCSV(text, agg) {
@@ -997,10 +1147,12 @@ function render() {
   });
 
   // Hourly — only when 1–3 days selected and we have raw data
-  renderHourly(data, dates, camList);
+  try { renderHourly(data, dates, camList); }
+  catch (err) { console.error('renderHourly failed:', err); }
 
-  // Table
-  renderTable(dates, camList, data);
+  // Table — always render last, never let prior errors block it
+  try { renderTable(dates, camList, data); }
+  catch (err) { console.error('renderTable failed:', err); }
 }
 
 function renderStats(s) {
@@ -1033,14 +1185,21 @@ function renderHourly(data, dates, camList) {
   const title = document.getElementById('hourlyTitle');
   const hint = document.getElementById('hourlyHint');
 
-  // Need raw hourly data
   const hasHourly = dates.some(d => data.byDateHour[d] && Object.keys(data.byDateHour[d]).length);
-  if (!hasHourly || dates.length === 0 || dates.length > 3) {
+  if (!hasHourly || dates.length === 0) {
     card.style.display = 'none';
     destroyChart('chartHourly');
     return;
   }
   card.style.display = '';
+
+  // 4+ days -> summary mode (24 bars total, summed across all days)
+  if (dates.length > 3) {
+    title.textContent = t('card.hourly.titleSum', { n: dates.length });
+    hint.textContent  = t('card.hourly.hintSum', { n: dates.length });
+    renderHourlySummary(data, dates, camList);
+    return;
+  }
 
   if (dates.length === 1) {
     title.textContent = t('card.hourly.titleOne', { date: formatDateRu(dates[0]) });
@@ -1187,24 +1346,80 @@ function renderHourly(data, dates, camList) {
   });
 }
 
+function renderHourlySummary(data, dates, camList) {
+  // Sum hourly values across all selected days for each camera -> 24 bars
+  const labels = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0') + ':00');
+  const datasets = camList.map(c => {
+    const sums = new Array(24).fill(0);
+    dates.forEach(d => {
+      const hours = (data.byDateHour[d] || {})[c];
+      if (hours) for (let h = 0; h < 24; h++) sums[h] += hours[h];
+    });
+    return {
+      label: nameFor(c),
+      data: sums,
+      backgroundColor: colorFor(c),
+      borderRadius: 3,
+      stack: 'hours'
+    };
+  });
+
+  destroyChart('chartHourly');
+  charts.chartHourly = new Chart(document.getElementById('chartHourly'), {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#1f2430' }, position: 'top' },
+        tooltip: {
+          callbacks: {
+            title: (items) => items.length ? items[0].label : '',
+            footer: (items) => {
+              const sum = items.reduce((s, it) => s + (it.parsed.y || it.parsed || 0), 0);
+              return t('chart.total') + ': ' + fmtNum(sum);
+            }
+          }
+        }
+      },
+      scales: {
+        x: { stacked: true, ticks: { color: '#6b7280', autoSkip: false, maxRotation: 0 }, grid: { display: false } },
+        y: { stacked: true, ticks: { color: '#6b7280' }, grid: { color: '#f0f1f4' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
 function renderTable(dates, camList, data) {
   const tableEl = document.getElementById('summaryTable');
+  if (!tableEl) return;
+  tableEl.innerHTML = '';
+
   let html = `<thead><tr><th>${t('table.date')}</th>`;
   camList.forEach(c => html += `<th>${nameFor(c)}</th>`);
   html += `<th>${t('table.total')}</th></tr></thead><tbody>`;
-  let totals = camList.map(_ => 0);
+
+  const totals = camList.map(() => 0);
   let grand = 0;
-  dates.forEach(d => {
-    html += `<tr><td>${formatDateRu(d)}</td>`;
-    let row = 0;
-    camList.forEach((c, i) => {
-      const v = data.byDate[d][c] || 0;
-      totals[i] += v; row += v;
-      html += `<td>${fmtNum(v)}</td>`;
+
+  if (!dates.length) {
+    html += `<tr><td colspan="${camList.length + 2}" style="text-align:center; color:var(--muted); padding:20px;">${t('badge.empty')}</td></tr>`;
+  } else {
+    dates.forEach(d => {
+      const dayRow = (data && data.byDate && data.byDate[d]) || {};
+      html += `<tr><td>${formatDateRu(d)}</td>`;
+      let row = 0;
+      camList.forEach((c, i) => {
+        const v = Number(dayRow[c]) || 0;
+        totals[i] += v;
+        row += v;
+        html += `<td>${fmtNum(v)}</td>`;
+      });
+      grand += row;
+      html += `<td><b>${fmtNum(row)}</b></td></tr>`;
     });
-    grand += row;
-    html += `<td><b>${fmtNum(row)}</b></td></tr>`;
-  });
+  }
+
   html += `<tr class="total-row"><td>${t('table.total')}</td>`;
   totals.forEach(v => html += `<td>${fmtNum(v)}</td>`);
   html += `<td>${fmtNum(grand)}</td></tr></tbody>`;
